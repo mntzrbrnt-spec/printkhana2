@@ -1,0 +1,2130 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام إدارة أسعار مطبعة برنت خانة</title>
+  <meta name="theme-color" content="#047857" />
+  <meta name="description" content="نظام مطبعة برنت خانة لإدارة قائمة الأسعار وعرضها للموظفين." />
+  <link rel="icon" type="image/svg+xml" href="/printkhana-mark.svg" />
+  <!-- خط Tajawal / Cairo لواجهة عربية نظيفة واحترافية -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <!-- تحميل Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Tajawal', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Tajawal', system-ui, sans-serif;
+    }
+    /* تنسيق الطباعة / تصدير PDF النظيف لقائمة الأسعار */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .print-card {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+      }
+      th, td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 8px !important;
+        color: #000000 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- تنبيهات / رسائل النظام المخصصة (بديل alert و confirm) -->
+  <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="modal-root"></div>
+
+  <!-- الشريط العلوي النظيف بدون شريط CMYK وبدون زخارف -->
+  <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 no-print">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center font-extrabold text-lg">
+          ب
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">
+            مطبعة برنت خانة — نظام الأسعار
+          </h1>
+          <p id="mode-subtitle" class="text-xs text-slate-500 dark:text-slate-400">
+            واجهة عرض الأسعار للموظفين
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- شارة الوضع الحالي -->
+        <span id="role-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          واجهة الموظفين
+        </span>
+
+        <!-- زر تبديل الوضع الليلي / النهاري -->
+        <button id="theme-toggle" type="button" title="تبديل المظهر" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+          <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+
+        <!-- زر تسجيل الخروج يظهر للمدير المصادق فقط -->
+        <button id="admin-logout-btn" type="button" class="hidden text-xs font-bold px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800 transition">
+          تسجيل الخروج
+        </button>
+      </div>
+    </div>
+
+    <!-- شريط التنقل -->
+    <nav id="main-nav" class="max-w-6xl mx-auto px-4 pb-2 flex items-center gap-1.5 overflow-x-auto"></nav>
+  </header>
+
+  <!-- المحتوى الرئيسي -->
+  <main id="app-content" class="flex-1 max-w-6xl w-full mx-auto px-4 py-5">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-slate-500">
+      جارٍ تهيئة النظام والاتصال بقاعدة البيانات...
+    </div>
+  </main>
+
+  <!-- تذييل بسيط -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 py-4 px-4 text-center text-xs text-slate-400 no-print">
+    مطبعة برنت خانة — نظام إدارة الأسعار الداخلي
+  </footer>
+
+  <!-- منطق التطبيق والاتصال الآمن بالخادم -->
+  <script type="module">
+    import {
+      initializeApp, getAuth, signInAnonymously, signInWithEmailAndPassword,
+      createUserWithEmailAndPassword, updatePassword, signOut, onAuthStateChanged,
+      getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection
+    } from './client-db.js';
+
+    // =========================================================================
+    // 1. الاتصال بواجهة الخادم والمتغيرات العامة
+    // =========================================================================
+    const appId = 'printkhana-prices';
+    const app = initializeApp({ appId });
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // يستخدم معرف داخلي فقط للتماشي مع منطق الواجهة؛ لا يمثل حساب مستخدم.
+    const ADMIN_EMAIL = `admin.${appId.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'printkhana'}@printkhana.local`;
+
+    // مسارات المستندات في واجهة الخادم.
+    const colProducts = () => collection(db, 'artifacts', appId, 'public', 'data', 'products');
+    const docProduct = (id) => doc(db, 'artifacts', appId, 'public', 'data', 'products', id);
+
+    const colCategories = () => collection(db, 'artifacts', appId, 'public', 'data', 'categories');
+    const docCategory = (id) => doc(db, 'artifacts', appId, 'public', 'data', 'categories', id);
+
+    const colUnits = () => collection(db, 'artifacts', appId, 'public', 'data', 'units');
+    const docUnit = (id) => doc(db, 'artifacts', appId, 'public', 'data', 'units', id);
+
+    const colPriceLogs = () => collection(db, 'artifacts', appId, 'public', 'data', 'price_logs');
+    const docPriceLog = (id) => doc(db, 'artifacts', appId, 'public', 'data', 'price_logs', id);
+
+    const docSettings = () => doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'general');
+
+    // =========================================================================
+    // 2. حالة التطبيق (State) - تبدأ فارغة تماماً بدون أي بيانات تجريبية
+    // =========================================================================
+    const state = {
+      routeMode: detectRouteMode(), // 'staff' | 'admin'
+      isAdminAuthenticated: false,
+      authReady: false,
+      adminSetupNeeded: false, // يحدد ما إذا كان حساب المدير لم يُنشأ بعد في Firebase Auth
+      activeTab: 'prices', // التبويب النشط
+      products: [],
+      categories: [],
+      units: [],
+      logs: [],
+      settings: {
+        adminInitialized: false
+      },
+      // فلاتر البحث والعرض
+      searchQuery: '',
+      filterCategory: '',
+      filterSubCategory: '',
+      filterUnit: '',
+      filterStatus: '', // للمدير فقط
+      sortPrice: '', // '' | 'asc' | 'desc'
+      // حالة الحاسبة
+      calcProductId: '',
+      // إدارة التعديل المؤقت في القوائم
+      editingCatId: null,
+      editingUnitId: null
+    };
+
+    // تحديد الوضع المطلوب من الرابط (?mode=admin أو ?admin أو #/admin)
+    function detectRouteMode() {
+      const params = new URLSearchParams(window.location.search);
+      const hash = window.location.hash.toLowerCase();
+      if (params.get('mode') === 'admin' || params.has('admin') || hash.includes('admin')) {
+        return 'admin';
+      }
+      return 'staff';
+    }
+
+    // دوال مساعدة للتعقيم والتنسيق
+    const esc = (str) => String(str ?? '').replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+
+    const parseNum = (val) => {
+      if (val === '' || val === null || val === undefined) return null;
+      const n = Number(val);
+      return Number.isFinite(n) ? n : null;
+    };
+
+    function formatMoney(amount, currency) {
+      if (amount === null || amount === undefined) return 'غير محدد';
+      if (currency === 'USD') {
+        return `${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+      }
+      return `${Math.round(Number(amount)).toLocaleString('en-US')} د.ع`;
+    }
+
+    function getCategoryName(id) {
+      const cat = state.categories.find(c => c.id === id);
+      return cat ? cat.name : '—';
+    }
+
+    function getUnitObj(id) {
+      return state.units.find(u => u.id === id) || null;
+    }
+
+    function getUnitLabel(id) {
+      const u = getUnitObj(id);
+      return u ? `${u.name} (${u.symbol})` : '—';
+    }
+
+    function isAreaUnit(unitId) {
+      const u = getUnitObj(unitId);
+      if (!u) return false;
+      const sym = (u.symbol || '').toLowerCase().trim();
+      const name = (u.name || '').trim();
+      return sym === 'm2' || sym === 'م2' || sym === 'م²' || name.includes('متر مربع');
+    }
+
+    // إشعارات Toast أنيقة
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white dark:bg-slate-700'
+      };
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium pointer-events-auto transition-all duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3500);
+    }
+
+    // نافذة تأكيد مخصصة (بديل confirm)
+    function showConfirmDialog({ title, message, confirmText = 'تأكيد الحذف', onConfirm }) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" id="confirm-backdrop">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-xl">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">${esc(title)}</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-5 leading-relaxed">${esc(message)}</p>
+            <div class="flex items-center justify-end gap-2">
+              <button type="button" id="confirm-cancel" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">إلغاء</button>
+              <button type="button" id="confirm-ok" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">${esc(confirmText)}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('confirm-cancel').onclick = () => { root.innerHTML = ''; };
+      document.getElementById('confirm-backdrop').onclick = (e) => {
+        if (e.target.id === 'confirm-backdrop') root.innerHTML = '';
+      };
+      document.getElementById('confirm-ok').onclick = async () => {
+        root.innerHTML = '';
+        await onConfirm();
+      };
+    }
+
+    function closeModal() {
+      document.getElementById('modal-root').innerHTML = '';
+    }
+
+    // =========================================================================
+    // 3. إدارة المظهر (الليلي / النهاري)
+    // =========================================================================
+    function initTheme() {
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (prefersDark) document.documentElement.classList.add('dark');
+      updateThemeIcons();
+
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        updateThemeIcons();
+      });
+    }
+
+    function updateThemeIcons() {
+      const isDark = document.documentElement.classList.contains('dark');
+      document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+      document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+    }
+
+    // =========================================================================
+    // 4. المصادقة والاتصال بقاعدة البيانات (Firebase Auth + Firestore)
+    // =========================================================================
+    let unsubscribes = [];
+
+    function clearListeners() {
+      unsubscribes.forEach(fn => fn && fn());
+      unsubscribes = [];
+    }
+
+    async function bootstrapAuth() {
+      try {
+        // يتحقق الخادم من جلسة المدير الحالية، أو يفتح قراءة الموظفين العامة.
+        await signInAnonymously(auth);
+      } catch (err) {
+        console.error('Auth bootstrap error:', err);
+      }
+
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          try {
+            await signInAnonymously(auth);
+          } catch (e) {
+            console.error(e);
+          }
+          return;
+        }
+
+        // صلاحية المدير تأتي من جلسة الخادم، وليس من البريد الداخلي.
+        const isAdminUser = Boolean(user && !user.isAnonymous);
+        state.isAdminAuthenticated = isAdminUser;
+        state.authReady = true;
+
+        updateHeaderUI();
+        attachFirestoreListeners();
+        render();
+      });
+    }
+
+    function attachFirestoreListeners() {
+      clearListeners();
+      if (!auth.currentUser) return;
+
+      // 1. الاستماع لإعدادات تهيئة الإدارة
+      unsubscribes.push(
+        onSnapshot(docSettings(), (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            state.settings = {
+              adminInitialized: Boolean(data.adminInitialized)
+            };
+          } else {
+            state.settings = { adminInitialized: false };
+          }
+          state.adminSetupNeeded = !state.settings.adminInitialized;
+          render();
+        }, (err) => {
+          console.error('Settings snapshot error:', err);
+        })
+      );
+
+      // 2. الاستماع للتصنيفات
+      unsubscribes.push(
+        onSnapshot(colCategories(), (snap) => {
+          state.categories = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+          render();
+        }, (err) => {
+          console.error('Categories snapshot error:', err);
+        })
+      );
+
+      // 3. الاستماع لوحدات القياس
+      unsubscribes.push(
+        onSnapshot(colUnits(), (snap) => {
+          state.units = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+          render();
+        }, (err) => {
+          console.error('Units snapshot error:', err);
+        })
+      );
+
+      // 4. الاستماع للمنتجات
+      unsubscribes.push(
+        onSnapshot(colProducts(), (snap) => {
+          state.products = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+          render();
+        }, (err) => {
+          console.error('Products snapshot error:', err);
+        })
+      );
+
+      // 5. الاستماع لسجل تغييرات الأسعار
+      unsubscribes.push(
+        onSnapshot(colPriceLogs(), (snap) => {
+          state.logs = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.changedAt || '').localeCompare(a.changedAt || ''));
+          render();
+        }, (err) => {
+          console.error('Logs snapshot error:', err);
+        })
+      );
+    }
+
+    // حارس الصلاحيات قبل أي عملية كتابة في قاعدة البيانات
+    function requireAdminPermission() {
+      if (state.routeMode !== 'admin' || !state.isAdminAuthenticated || !auth.currentUser || auth.currentUser.isAnonymous) {
+        showToast('غير مصرح لك بتنفيذ هذه العملية. يرجى تسجيل الدخول كمدير.', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    // =========================================================================
+    // 5. تحديث الشريط العلوي والتنقل
+    // =========================================================================
+    function updateHeaderUI() {
+      const subtitle = document.getElementById('mode-subtitle');
+      const badge = document.getElementById('role-badge');
+      const logoutBtn = document.getElementById('admin-logout-btn');
+
+      if (state.routeMode === 'admin') {
+        subtitle.textContent = 'لوحة الإدارة والتحكم بالأسعار';
+        if (state.isAdminAuthenticated) {
+          badge.textContent = 'مدير النظام (مصادق)';
+          badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-brand-100 text-brand-700 dark:bg-brand-700/30 dark:text-brand-100';
+          logoutBtn.classList.remove('hidden');
+        } else {
+          badge.textContent = 'بوابة الإدارة (مقفلة)';
+          badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200';
+          logoutBtn.classList.add('hidden');
+        }
+      } else {
+        subtitle.textContent = 'واجهة عرض الأسعار للموظفين (للقراءة فقط)';
+        badge.textContent = 'واجهة الموظفين';
+        badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+        logoutBtn.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('admin-logout-btn').addEventListener('click', async () => {
+      try {
+        await signOut(auth);
+        await signInAnonymously(auth);
+        state.isAdminAuthenticated = false;
+        state.activeTab = 'prices';
+        showToast('تم تسجيل الخروج من لوحة الإدارة', 'info');
+        render();
+      } catch (err) {
+        showToast('حدث خطأ أثناء تسجيل الخروج', 'error');
+      }
+    });
+
+    function renderNavigation() {
+      const nav = document.getElementById('main-nav');
+
+      // إذا كنا في رابط الإدارة ولم يتم تسجيل الدخول، نخفي التبويبات تماماً
+      if (state.routeMode === 'admin' && !state.isAdminAuthenticated) {
+        nav.innerHTML = '';
+        return;
+      }
+
+      const tabs = [
+        { id: 'prices', label: 'قائمة الأسعار' },
+        { id: 'calculator', label: 'حاسبة الأسعار' }
+      ];
+
+      // تبويبات الإدارة تظهر حصراً في وضع الإدارة بعد المصادقة
+      if (state.routeMode === 'admin' && state.isAdminAuthenticated) {
+        tabs.push(
+          { id: 'categories', label: 'إدارة التصنيفات' },
+          { id: 'units', label: 'إدارة وحدات القياس' },
+          { id: 'logs', label: 'سجل تغييرات الأسعار' },
+          { id: 'settings', label: 'إعدادات الإدارة والتصدير' }
+        );
+      } else {
+        // الموظف يمكنه طباعة/تصدير قائمة الأسعار من شريط الأدوات داخل قائمة الأسعار
+        if (!['prices', 'calculator'].includes(state.activeTab)) {
+          state.activeTab = 'prices';
+        }
+      }
+
+      nav.innerHTML = tabs.map(t => {
+        const active = state.activeTab === t.id;
+        return `
+          <button type="button" data-tab="${t.id}"
+            class="px-3.5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition ${
+              active
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }">
+            ${esc(t.label)}
+          </button>
+        `;
+      }).join('');
+
+      nav.querySelectorAll('button[data-tab]').forEach(btn => {
+        btn.onclick = () => {
+          state.activeTab = btn.dataset.tab;
+          render();
+        };
+      });
+    }
+
+    // =========================================================================
+    // 6. بوابة رمز دخول الإدارة
+    // =========================================================================
+    function renderAdminAuthGate(container) {
+      const isFirstSetup = state.adminSetupNeeded;
+
+      container.innerHTML = `
+        <div class="max-w-md mx-auto mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs">
+          <div class="mb-5">
+            <span class="inline-block text-xs font-bold px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-700/20 dark:text-brand-100 mb-2">
+              منطقة محمية — للمدير فقط
+            </span>
+            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">
+              ${isFirstSetup ? 'تهيئة رمز الإدارة لأول مرة' : 'الدخول إلى لوحة الإدارة'}
+            </h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              ${isFirstSetup
+                ? 'لم يتم إعداد رمز للإدارة بعد.'
+                : 'أدخل رمز الإدارة للوصول إلى إدارة المنتجات والتصنيفات والأسعار.'}
+            </p>
+          </div>
+
+          <form id="admin-auth-form" class="space-y-4">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                رمز دخول الإدارة
+              </label>
+              <input type="password" id="admin-pass-input" required minlength="4" maxlength="64" inputmode="numeric" autocomplete="current-password"
+                placeholder="أدخل الرمز..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+
+            <div id="auth-error-msg" class="text-sm text-rose-600 dark:text-rose-400 font-medium hidden"></div>
+
+            <button type="submit" id="auth-submit-btn"
+              class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm transition cursor-pointer">
+              دخول لوحة الإدارة
+            </button>
+          </form>
+
+          <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+            <span>هل أنت موظف وتريد الاطلاع على الأسعار فقط؟</span>
+            <button type="button" id="switch-to-staff-btn" class="text-brand-600 dark:text-brand-500 font-bold hover:underline">
+              الانتقال لواجهة الموظفين
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('switch-to-staff-btn').onclick = () => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('mode');
+        url.searchParams.delete('admin');
+        url.hash = '';
+        window.history.replaceState({}, '', url.toString());
+        state.routeMode = 'staff';
+        state.activeTab = 'prices';
+        updateHeaderUI();
+        render();
+      };
+
+      document.getElementById('admin-auth-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const pass = document.getElementById('admin-pass-input').value;
+        const errBox = document.getElementById('auth-error-msg');
+        const btn = document.getElementById('auth-submit-btn');
+
+        errBox.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = 'جارٍ التحقق...';
+
+        try {
+          await signInWithEmailAndPassword(auth, ADMIN_EMAIL, pass);
+          showToast('مرحباً بك في لوحة الإدارة', 'success');
+        } catch (err) {
+          let msg = 'كلمة المرور غير صحيحة أو تعذّر تسجيل الدخول.';
+          if (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+            msg = 'رمز الإدارة غير صحيح.';
+          } else if (err.code === 'auth/user-not-found') {
+            msg = 'حساب الإدارة غير مهيأ بعد.';
+            state.adminSetupNeeded = true;
+            render();
+            return;
+          } else if (err.code === 'auth/too-many-requests') {
+              msg = 'تم تجاوز المحاولات المسموحة. انتظر 15 دقيقة ثم حاول مجدداً.';
+          } else if (err.message) {
+            msg = err.message;
+          }
+          errBox.textContent = msg;
+          errBox.classList.remove('hidden');
+          btn.disabled = false;
+          btn.textContent = 'دخول لوحة الإدارة';
+        }
+      };
+    }
+
+    // =========================================================================
+    // 7. واجهة قائمة الأسعار (للموظفين والمدير)
+    // =========================================================================
+    function getFilteredProducts() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const isAdmin = state.routeMode === 'admin' && state.isAdminAuthenticated;
+
+      let list = state.products.filter(p => {
+        // الموظف يرى المنتجات الفعالة فقط
+        if (!isAdmin && p.active === false) return false;
+        if (isAdmin && state.filterStatus === 'active' && p.active === false) return false;
+        if (isAdmin && state.filterStatus === 'inactive' && p.active !== false) return false;
+
+        if (q) {
+          const hay = `${p.name || ''} ${p.code || ''} ${p.specs || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+
+        if (state.filterCategory) {
+          if (p.categoryId !== state.filterCategory && p.subCategoryId !== state.filterCategory) {
+            return false;
+          }
+        }
+
+        if (state.filterUnit && p.unitId !== state.filterUnit) return false;
+
+        return true;
+      });
+
+      if (state.sortPrice) {
+        list = [...list].sort((a, b) => {
+          // ترتيب الأسعار رقمياً داخل كل عملة، دون تحويل أو مقارنة سعر الدولار بالدينار.
+          const currencyOrder = { IQD: 0, USD: 1 };
+          if (a.currency !== b.currency) return currencyOrder[a.currency] - currencyOrder[b.currency];
+          const pa = a.price ?? Number.MAX_SAFE_INTEGER;
+          const pb = b.price ?? Number.MAX_SAFE_INTEGER;
+          return state.sortPrice === 'asc' ? pa - pb : pb - pa;
+        });
+      }
+
+      return list;
+    }
+
+    function renderPricesView(container) {
+      const isAdmin = state.routeMode === 'admin' && state.isAdminAuthenticated;
+      const mainCats = state.categories.filter(c => !c.parentId);
+      const filtered = getFilteredProducts();
+
+      container.innerHTML = `
+        <!-- شريط البحث والتصفية والأدوات -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 mb-4 no-print">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <!-- البحث السريع -->
+            <div class="lg:col-span-2">
+              <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">بحث سريع</label>
+              <input type="search" id="search-input" value="${esc(state.searchQuery)}"
+                placeholder="ابحث باسم المنتج، الرمز، أو المواصفات..."
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+
+            <!-- تصفية حسب التصنيف -->
+            <div>
+              <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">التصنيف</label>
+              <select id="filter-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                <option value="">جميع التصنيفات</option>
+                ${mainCats.map(m => {
+                  const subs = state.categories.filter(s => s.parentId === m.id);
+                  return `
+                    <option value="${m.id}" ${state.filterCategory === m.id ? 'selected' : ''}>${esc(m.name)}</option>
+                    ${subs.map(s => `<option value="${s.id}" ${state.filterCategory === s.id ? 'selected' : ''}>— ${esc(s.name)}</option>`).join('')}
+                  `;
+                }).join('')}
+              </select>
+            </div>
+
+            <!-- تصفية حسب وحدة البيع -->
+            <div>
+              <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">وحدة القياس</label>
+              <select id="filter-unit" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                <option value="">جميع الوحدات</option>
+                ${state.units.map(u => `<option value="${u.id}" ${state.filterUnit === u.id ? 'selected' : ''}>${esc(u.name)} (${esc(u.symbol)})</option>`).join('')}
+              </select>
+            </div>
+
+            <!-- حالة المنتج (للمدير) أو الترتيب -->
+            <div>
+              ${isAdmin ? `
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">الحالة</label>
+                <select id="filter-status" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                  <option value="">الكل</option>
+                  <option value="active" ${state.filterStatus === 'active' ? 'selected' : ''}>فعّال</option>
+                  <option value="inactive" ${state.filterStatus === 'inactive' ? 'selected' : ''}>متوقف</option>
+                </select>
+              ` : `
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">ترتيب السعر</label>
+                <select id="sort-price" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                  <option value="">افتراضي</option>
+                  <option value="asc" ${state.sortPrice === 'asc' ? 'selected' : ''}>الأقل سعراً ضمن عملته</option>
+                  <option value="desc" ${state.sortPrice === 'desc' ? 'selected' : ''}>الأعلى سعراً ضمن عملته</option>
+                </select>
+              `}
+            </div>
+          </div>
+
+          <!-- شريط الإجراءات السفلي داخل بطاقة الفلتر -->
+          <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-3">
+              <span>النتائج المعروضة: <strong class="text-slate-800 dark:text-slate-200">${filtered.length}</strong></span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-export-excel" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                تصدير Excel (CSV)
+              </button>
+              <button type="button" id="btn-export-pdf" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                طباعة / حفظ PDF
+              </button>
+              ${isAdmin ? `
+                <button type="button" id="btn-add-product" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition">
+                  + إضافة منتج جديد
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+
+        <!-- عنوان يظهر عند الطباعة فقط -->
+        <div class="hidden print:block mb-4">
+          <h2 class="text-xl font-bold">قائمة أسعار مطبعة برنت خانة</h2>
+          <p class="text-xs text-slate-600">تاريخ الطباعة: ${new Date().toLocaleDateString('ar-IQ')}</p>
+        </div>
+
+        <!-- جدول قائمة الأسعار -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden print-card">
+          ${filtered.length === 0 ? `
+            <div class="p-10 text-center">
+              <p class="text-slate-600 dark:text-slate-300 font-bold mb-1">لا توجد منتجات معروضة حالياً</p>
+              <p class="text-xs text-slate-400">
+                ${state.products.length === 0
+                  ? (isAdmin ? 'ابدأ بإضافة التصنيفات ووحدات القياس ثم أضف منتجاتك من زر "+ إضافة منتج جديد".' : 'لم يتم إدخال أي منتجات في النظام بعد.')
+                  : 'جرّب تغيير كلمات البحث أو إزالة الفلاتر المحددة.'}
+              </p>
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-right border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                    <th class="py-3 px-4 font-bold">الرمز</th>
+                    <th class="py-3 px-4 font-bold">المنتج والمواصفات</th>
+                    <th class="py-3 px-4 font-bold">التصنيف</th>
+                    <th class="py-3 px-4 font-bold">وحدة البيع</th>
+                    <th class="py-3 px-4 font-bold">السعر</th>
+                    <th class="py-3 px-4 font-bold no-print">إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  ${filtered.map(p => {
+                    const catText = p.subCategoryId
+                      ? `${getCategoryName(p.categoryId)} / ${getCategoryName(p.subCategoryId)}`
+                      : getCategoryName(p.categoryId);
+                    const hasOptions = Array.isArray(p.options) && p.options.length > 0;
+
+                    return `
+                      <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <td class="py-3.5 px-4 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          ${esc(p.code)}
+                        </td>
+                        <td class="py-3.5 px-4">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-slate-900 dark:text-white">${esc(p.name)}</span>
+                            ${p.active === false ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">متوقف</span>' : ''}
+                            ${hasOptions ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">${p.options.length} خيارات</span>` : ''}
+                          </div>
+                          ${p.specs ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(p.specs)}</p>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          ${esc(catText)}
+                        </td>
+                        <td class="py-3.5 px-4 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          ${esc(getUnitLabel(p.unitId))}
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                          <span class="text-base font-extrabold text-brand-700 dark:text-brand-500">
+                          ${p.price !== null ? formatMoney(p.price, p.currency) : 'حسب الخيار'}
+                        </span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap no-print">
+                          <div class="flex items-center gap-1.5">
+                            <button type="button" data-view="${p.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
+                              التفاصيل والحاسبة
+                            </button>
+                            ${isAdmin ? `
+                              <button type="button" data-edit="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700">
+                                تعديل
+                              </button>
+                              <button type="button" data-toggle="${p.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+                                ${p.active === false ? 'تفعيل' : 'إيقاف'}
+                              </button>
+                              <button type="button" data-delete="${p.id}" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold">
+                                حذف
+                              </button>
+                            ` : ''}
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+
+      // ربط أحداث الفلاتر
+      const searchEl = document.getElementById('search-input');
+      searchEl.oninput = (e) => {
+        state.searchQuery = e.target.value;
+        render();
+        // إعادة التركيز وموضع المؤشر بعد التحديث
+        const newSearch = document.getElementById('search-input');
+        if (newSearch) {
+          newSearch.focus();
+          newSearch.setSelectionRange(newSearch.value.length, newSearch.value.length);
+        }
+      };
+
+      document.getElementById('filter-cat').onchange = (e) => {
+        state.filterCategory = e.target.value;
+        render();
+      };
+      document.getElementById('filter-unit').onchange = (e) => {
+        state.filterUnit = e.target.value;
+        render();
+      };
+      if (isAdmin) {
+        document.getElementById('filter-status').onchange = (e) => {
+          state.filterStatus = e.target.value;
+          render();
+        };
+        document.getElementById('btn-add-product').onclick = () => openProductFormModal(null);
+      } else {
+        document.getElementById('sort-price').onchange = (e) => {
+          state.sortPrice = e.target.value;
+          render();
+        };
+      }
+
+      document.getElementById('btn-export-excel').onclick = () => exportToExcelCSV(filtered);
+      document.getElementById('btn-export-pdf').onclick = () => window.print();
+
+      // أزرار الصفوف
+      container.querySelectorAll('button[data-view]').forEach(btn => {
+        btn.onclick = () => openProductDetailsModal(btn.dataset.view);
+      });
+
+      if (isAdmin) {
+        container.querySelectorAll('button[data-edit]').forEach(btn => {
+          btn.onclick = () => openProductFormModal(btn.dataset.edit);
+        });
+        container.querySelectorAll('button[data-toggle]').forEach(btn => {
+          btn.onclick = () => toggleProductActive(btn.dataset.toggle);
+        });
+        container.querySelectorAll('button[data-delete]').forEach(btn => {
+          btn.onclick = () => confirmDeleteProduct(btn.dataset.delete);
+        });
+      }
+    }
+
+    // نافذة تفاصيل المنتج + الحاسبة التفاعلية
+    function openProductDetailsModal(productId) {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+
+      const root = document.getElementById('modal-root');
+      const catText = p.subCategoryId
+        ? `${getCategoryName(p.categoryId)} / ${getCategoryName(p.subCategoryId)}`
+        : getCategoryName(p.categoryId);
+
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto" id="detail-backdrop">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-xl my-auto">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <span class="text-xs font-mono text-slate-400">${esc(p.code)}</span>
+                <h3 class="text-xl font-extrabold text-slate-900 dark:text-white">${esc(p.name)}</h3>
+                <p class="text-xs text-slate-500 mt-0.5">${esc(catText)} • وحدة البيع: ${esc(getUnitLabel(p.unitId))}</p>
+              </div>
+              <button type="button" id="detail-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+
+            <div class="py-4 space-y-3">
+              <div class="flex items-baseline justify-between bg-brand-50 dark:bg-brand-700/20 p-3.5 rounded-xl">
+                <span class="text-sm font-bold text-slate-700 dark:text-slate-200">السعر الأساسي:</span>
+                <div class="text-left">
+                  <span class="text-xl font-extrabold text-brand-700 dark:text-brand-400">
+                    ${p.price !== null ? formatMoney(p.price, p.currency) : 'يُحدد حسب الخيار'}
+                  </span>
+                </div>
+              </div>
+
+              ${p.specs ? `
+                <div>
+                  <h4 class="text-xs font-bold text-slate-500 mb-1">المواصفات والتفاصيل</h4>
+                  <p class="text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl leading-relaxed">${esc(p.specs)}</p>
+                </div>
+              ` : ''}
+
+              ${Array.isArray(p.options) && p.options.length > 0 ? `
+                <div>
+                  <h4 class="text-xs font-bold text-slate-500 mb-1.5">خيارات المنتج المتاحة</h4>
+                  <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                    <table class="w-full text-sm">
+                      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        ${p.options.map(opt => `
+                          <tr>
+                            <td class="py-2 px-3 text-slate-700 dark:text-slate-300">${esc(opt.label)}</td>
+                            <td class="py-2 px-3 font-bold text-brand-700 dark:text-brand-400 text-left">
+                              ${opt.price !== null ? formatMoney(opt.price, p.currency) : 'غير محدد'}
+                            </td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- حاسبة المنتج المدمجة -->
+              <div class="pt-2">
+                <h4 class="text-sm font-extrabold text-slate-800 dark:text-slate-200 mb-2">حاسبة السعر السريعة</h4>
+                <div id="modal-calc-mount" class="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700"></div>
+              </div>
+            </div>
+
+            <div class="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button type="button" id="detail-close-btn" class="px-4 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-sm font-bold">إغلاق</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('detail-close-x').onclick = closeModal;
+      document.getElementById('detail-close-btn').onclick = closeModal;
+      document.getElementById('detail-backdrop').onclick = (e) => {
+        if (e.target.id === 'detail-backdrop') closeModal();
+      };
+
+      mountCalculatorWidget(document.getElementById('modal-calc-mount'), p);
+    }
+
+    // =========================================================================
+    // 8. حاسبة الأسعار التفاعلية (تبويب مستقل + داخل تفاصيل المنتج)
+    // =========================================================================
+    function renderCalculatorView(container) {
+      const isAdmin = state.routeMode === 'admin' && state.isAdminAuthenticated;
+      const availableProducts = state.products.filter(p => isAdmin || p.active !== false);
+
+      container.innerHTML = `
+        <div class="max-w-2xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white mb-1">حاسبة أسعار المنتجات</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">
+            اختر المنتج وأدخل الأبعاد (للمتر المربع) أو الكمية والخيار لحساب السعر بعملة المنتج.
+          </p>
+
+          <div class="mb-4">
+            <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">اختر المنتج</label>
+            <select id="calc-product-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+              <option value="">— اختر منتجاً من القائمة —</option>
+              ${availableProducts.map(p => `
+                <option value="${p.id}" ${state.calcProductId === p.id ? 'selected' : ''}>
+                  [${esc(p.code)}] ${esc(p.name)}
+                </option>
+              `).join('')}
+            </select>
+          </div>
+
+          <div id="standalone-calc-box"></div>
+        </div>
+      `;
+
+      const selectEl = document.getElementById('calc-product-select');
+      const boxEl = document.getElementById('standalone-calc-box');
+
+      const updateBox = () => {
+        const prod = availableProducts.find(p => p.id === state.calcProductId);
+        if (!prod) {
+          boxEl.innerHTML = `<div class="text-center py-8 text-sm text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-xl">اختر منتجاً أعلاه لبدء الحساب</div>`;
+          return;
+        }
+        boxEl.innerHTML = `<div class="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700" id="calc-inner"></div>`;
+        mountCalculatorWidget(document.getElementById('calc-inner'), prod);
+      };
+
+      selectEl.onchange = (e) => {
+        state.calcProductId = e.target.value;
+        updateBox();
+      };
+
+      updateBox();
+    }
+
+    function mountCalculatorWidget(targetEl, product) {
+      const options = Array.isArray(product.options) ? product.options : [];
+      const areaMode = isAreaUnit(product.unitId);
+      const unitLabel = getUnitLabel(product.unitId);
+
+      targetEl.innerHTML = `
+        <div class="space-y-3">
+          ${options.length > 0 ? `
+            <div>
+              <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">اختر المواصفة / الخيار</label>
+              <select id="cw-opt" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+                <option value="">— اختر الخيار —</option>
+                ${options.map((o, idx) => `<option value="${idx}">${esc(o.label)} (${o.price !== null ? formatMoney(o.price, product.currency) : 'غير محدد'})</option>`).join('')}
+              </select>
+            </div>
+          ` : ''}
+
+          ${areaMode ? `
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">العرض (بالمتر)</label>
+                <input type="number" id="cw-width" step="any" min="0" placeholder="مثال: 1.5"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">الارتفاع (بالمتر)</label>
+                <input type="number" id="cw-height" step="any" min="0" placeholder="مثال: 2"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+              </div>
+            </div>
+          ` : ''}
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">الكمية / العدد (${esc(unitLabel)})</label>
+            <input type="number" id="cw-qty" step="any" min="0" value="1"
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+          </div>
+
+          <div id="cw-result" class="pt-3 border-t border-slate-200 dark:border-slate-700"></div>
+        </div>
+      `;
+
+      const recalc = () => {
+        const resEl = targetEl.querySelector('#cw-result');
+        let unitPrice = product.price;
+
+        if (options.length > 0) {
+          const optIdx = targetEl.querySelector('#cw-opt').value;
+          if (optIdx === '') {
+            resEl.innerHTML = `<span class="text-xs text-slate-500">يرجى اختيار أحد الخيارات أعلاه لحساب السعر.</span>`;
+            return;
+          }
+          unitPrice = options[Number(optIdx)].price;
+        }
+
+        if (unitPrice === null || unitPrice === undefined) {
+          resEl.innerHTML = `<span class="text-xs text-amber-600 font-bold">لم يتم تحديد سعر لهذا المنتج / الخيار.</span>`;
+          return;
+        }
+
+        const qty = parseNum(targetEl.querySelector('#cw-qty').value) || 0;
+        let area = 1;
+        if (areaMode) {
+          const w = parseNum(targetEl.querySelector('#cw-width').value);
+          const h = parseNum(targetEl.querySelector('#cw-height').value);
+          if (!w || !h || w <= 0 || h <= 0) {
+            resEl.innerHTML = `<span class="text-xs text-slate-500">أدخل العرض والارتفاع بالمتر لحساب المساحة والسعر.</span>`;
+            return;
+          }
+          area = w * h;
+        }
+
+        const totalOrig = unitPrice * area * qty;
+
+        resEl.innerHTML = `
+          ${areaMode ? `<div class="text-xs text-slate-500 mb-1">المساحة الإجمالية للقطعة: <strong>${Number(area.toFixed(4))} م²</strong> × العدد (${qty})</div>` : ''}
+          <div class="flex items-baseline justify-between flex-wrap gap-2">
+            <span class="text-sm font-bold text-slate-700 dark:text-slate-300">المجموع النهائي:</span>
+            <div class="text-left">
+              <div class="text-2xl font-extrabold text-brand-700 dark:text-brand-400">${formatMoney(totalOrig, product.currency)}</div>
+            </div>
+          </div>
+        `;
+      };
+
+      targetEl.querySelectorAll('input, select').forEach(el => {
+        el.addEventListener('input', recalc);
+        el.addEventListener('change', recalc);
+      });
+
+      recalc();
+    }
+
+    // =========================================================================
+    // 9. إدارة المنتجات (إضافة / تعديل / إيقاف / حذف) - للمدير فقط
+    // =========================================================================
+    function openProductFormModal(productId) {
+      if (!requireAdminPermission()) return;
+
+      if (state.categories.length === 0 || state.units.length === 0) {
+        showToast('يرجى إضافة تصنيف واحد ووحدة قياس واحدة على الأقل قبل إضافة المنتجات.', 'error');
+        return;
+      }
+
+      const existing = productId ? state.products.find(p => p.id === productId) : null;
+      const p = existing || {
+        code: '',
+        name: '',
+        categoryId: state.categories.find(c => !c.parentId)?.id || '',
+        subCategoryId: '',
+        unitId: state.units[0]?.id || '',
+        currency: 'USD',
+        price: '',
+        specs: '',
+        options: [],
+        active: true
+      };
+
+      const mainCats = state.categories.filter(c => !c.parentId);
+      const optionsText = Array.isArray(p.options)
+        ? p.options.map(o => `${o.label} = ${o.price ?? ''}`).join('\n')
+        : '';
+
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto" id="prod-modal-backdrop">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-xl my-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
+              <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">
+                ${existing ? 'تعديل بيانات المنتج' : 'إضافة منتج جديد'}
+              </h3>
+              <button type="button" id="pm-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+
+            <form id="product-form" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">رمز المنتج *</label>
+                  <input type="text" id="pf-code" required value="${esc(p.code)}" placeholder="مثال: PR-01"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">اسم المنتج *</label>
+                  <input type="text" id="pf-name" required value="${esc(p.name)}" placeholder="مثال: طباعة فلكس خارجي"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">التصنيف الرئيسي *</label>
+                  <select id="pf-cat" required class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                    ${mainCats.map(m => `<option value="${m.id}" ${p.categoryId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">التصنيف الفرعي (اختياري)</label>
+                  <select id="pf-subcat" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">وحدة القياس *</label>
+                  <select id="pf-unit" required class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                    ${state.units.map(u => `<option value="${u.id}" ${p.unitId === u.id ? 'selected' : ''}>${esc(u.name)} (${esc(u.symbol)})</option>`).join('')}
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">العملة *</label>
+                  <select id="pf-cur" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                    <option value="USD" ${p.currency === 'USD' ? 'selected' : ''}>دولار أمريكي (USD)</option>
+                    <option value="IQD" ${p.currency === 'IQD' ? 'selected' : ''}>دينار عراقي (IQD)</option>
+                  </select>
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">السعر الأساسي للوحدة (اتركه فارغاً إذا كان السعر يعتمد على الخيارات أدناه)</label>
+                  <input type="number" id="pf-price" step="any" min="0" value="${p.price !== null && p.price !== undefined ? esc(p.price) : ''}" placeholder="0.00"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">مواصفات المنتج (الخامة، الوزن، المقاس، ملاحظات)</label>
+                <textarea id="pf-specs" rows="2" placeholder="مثال: كرتون 300 غرام سلوفان مطفي وجهين"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">${esc(p.specs)}</textarea>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  خيارات إضافية وأسعارها (اختياري — سطر لكل خيار بالصيغة: اسم الخيار = السعر)
+                </label>
+                <textarea id="pf-options" rows="3" placeholder="وجه واحد = 15&#10;وجهين = 25"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">${esc(optionsText)}</textarea>
+              </div>
+
+              <label class="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input type="checkbox" id="pf-active" ${p.active !== false ? 'checked' : ''} class="rounded text-brand-600" />
+                <span>المنتج فعّال ويظهر للموظفين</span>
+              </label>
+
+              <div id="pf-error" class="text-xs font-bold text-rose-600 hidden"></div>
+
+              <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" id="pm-cancel" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium">إلغاء</button>
+                <button type="submit" id="pm-save" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold">حفظ المنتج</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+
+      const catSelect = document.getElementById('pf-cat');
+      const subSelect = document.getElementById('pf-subcat');
+
+      const populateSubs = (selectedSubId = '') => {
+        const subs = state.categories.filter(c => c.parentId === catSelect.value);
+        subSelect.innerHTML = `<option value="">— بدون تصنيف فرعي —</option>` +
+          subs.map(s => `<option value="${s.id}" ${selectedSubId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+      };
+
+      populateSubs(p.subCategoryId);
+      catSelect.onchange = () => populateSubs('');
+
+      document.getElementById('pm-close-x').onclick = closeModal;
+      document.getElementById('pm-cancel').onclick = closeModal;
+      document.getElementById('prod-modal-backdrop').onclick = (e) => {
+        if (e.target.id === 'prod-modal-backdrop') closeModal();
+      };
+
+      document.getElementById('product-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!requireAdminPermission()) return;
+
+        const errEl = document.getElementById('pf-error');
+        errEl.classList.add('hidden');
+
+        const code = document.getElementById('pf-code').value.trim();
+        const name = document.getElementById('pf-name').value.trim();
+        const categoryId = catSelect.value;
+        const subCategoryId = subSelect.value;
+        const unitId = document.getElementById('pf-unit').value;
+        const currency = document.getElementById('pf-cur').value;
+        const rawPrice = document.getElementById('pf-price').value.trim();
+        const specs = document.getElementById('pf-specs').value.trim();
+        const rawOptions = document.getElementById('pf-options').value;
+        const active = document.getElementById('pf-active').checked;
+
+        if (!code || !name) {
+          errEl.textContent = 'رمز المنتج واسم المنتج حقول إلزامية.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        // التحقق من عدم تكرار رمز المنتج
+        const duplicate = state.products.find(x => x.code.toLowerCase() === code.toLowerCase() && x.id !== productId);
+        if (duplicate) {
+          errEl.textContent = 'رمز المنتج مستخدم لمنتج آخر. يرجى إدخال رمز فريد.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const price = rawPrice === '' ? null : parseNum(rawPrice);
+        if (rawPrice !== '' && (price === null || price < 0)) {
+          errEl.textContent = 'يرجى إدخال سعر صحيح أكبر من أو يساوي صفر.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        // تحليل الخيارات
+        const parsedOptions = [];
+        for (const line of rawOptions.split('\n').map(l => l.trim()).filter(Boolean)) {
+          const eqIdx = line.lastIndexOf('=');
+          const label = (eqIdx === -1 ? line : line.slice(0, eqIdx)).trim();
+          const valStr = eqIdx === -1 ? '' : line.slice(eqIdx + 1).trim();
+          const optPrice = valStr === '' ? null : parseNum(valStr);
+          if (!label || (valStr !== '' && (optPrice === null || optPrice < 0))) {
+            errEl.textContent = `صيغة خيار غير صالحة: "${line}". استخدم: اسم الخيار = السعر`;
+            errEl.classList.remove('hidden');
+            return;
+          }
+          parsedOptions.push({ label, price: optPrice });
+        }
+
+        const now = new Date().toISOString();
+        const docId = productId || `prod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+        const payload = {
+          code,
+          name,
+          categoryId,
+          subCategoryId,
+          unitId,
+          currency,
+          price,
+          specs,
+          options: parsedOptions,
+          active,
+          updatedAt: now
+        };
+
+        try {
+          await setDoc(docProduct(docId), payload);
+
+          // تسجيل التغييرات في سجل تغييرات الأسعار تلقائياً
+          const logEntries = [];
+          if (!existing) {
+            if (price !== null) {
+              logEntries.push({ optionLabel: 'السعر الأساسي', oldPrice: null, newPrice: price });
+            }
+            parsedOptions.forEach(o => {
+              if (o.price !== null) {
+                logEntries.push({ optionLabel: o.label, oldPrice: null, newPrice: o.price });
+              }
+            });
+          } else {
+            if (existing.price !== price || existing.currency !== currency) {
+              logEntries.push({
+                optionLabel: 'السعر الأساسي',
+                oldPrice: existing.price,
+                newPrice: price
+              });
+            }
+            parsedOptions.forEach(o => {
+              const prevOpt = (existing.options || []).find(x => x.label === o.label);
+              const prevPrice = prevOpt ? prevOpt.price : null;
+              if (prevPrice !== o.price || existing.currency !== currency) {
+                logEntries.push({
+                  optionLabel: o.label,
+                  oldPrice: prevPrice,
+                  newPrice: o.price
+                });
+              }
+            });
+          }
+
+          for (const entry of logEntries) {
+            if (entry.oldPrice !== entry.newPrice) {
+              const logId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+              await setDoc(docPriceLog(logId), {
+                productId: docId,
+                productCode: code,
+                productName: name,
+                optionLabel: entry.optionLabel,
+                oldPrice: entry.oldPrice,
+                newPrice: entry.newPrice,
+                currency,
+                changedAt: now
+              });
+            }
+          }
+
+          closeModal();
+          showToast(existing ? 'تم تحديث المنتج بنجاح' : 'تمت إضافة المنتج بنجاح', 'success');
+        } catch (err) {
+          console.error(err);
+          errEl.textContent = 'تعذّر حفظ البيانات في قاعدة البيانات. تحقق من الصلاحيات.';
+          errEl.classList.remove('hidden');
+        }
+      };
+    }
+
+    async function toggleProductActive(productId) {
+      if (!requireAdminPermission()) return;
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      try {
+        await updateDoc(docProduct(productId), {
+          active: p.active === false ? true : false,
+          updatedAt: new Date().toISOString()
+        });
+        showToast(p.active === false ? 'تم تفعيل المنتج' : 'تم إيقاف المنتج', 'info');
+      } catch (err) {
+        showToast('تعذّر تحديث حالة المنتج', 'error');
+      }
+    }
+
+    function confirmDeleteProduct(productId) {
+      if (!requireAdminPermission()) return;
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+
+      showConfirmDialog({
+        title: 'حذف المنتج نهائياً',
+        message: `هل أنت متأكد من حذف المنتج "${p.name}" (${p.code})؟ لا يمكن التراجع عن هذه العملية.`,
+        onConfirm: async () => {
+          if (!requireAdminPermission()) return;
+          try {
+            await deleteDoc(docProduct(productId));
+            showToast('تم حذف المنتج بنجاح', 'success');
+          } catch (err) {
+            showToast('تعذّر حذف المنتج', 'error');
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 10. إدارة التصنيفات (إنشاء / تعديل / حذف مشروط) - للمدير فقط
+    // =========================================================================
+    function renderCategoriesView(container) {
+      if (!requireAdminPermission()) return;
+
+      const mainCats = state.categories.filter(c => !c.parentId);
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- نموذج إضافة تصنيف -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 h-fit">
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white mb-1">إضافة تصنيف جديد</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">أنشئ تصنيفاً رئيسياً أو تصنيفاً فرعياً تابعاً لتصنيف رئيسي.</p>
+
+            <form id="add-cat-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">اسم التصنيف *</label>
+                <input type="text" id="new-cat-name" required placeholder="مثال: المطبوعات الورقية"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">النوع</label>
+                <select id="new-cat-parent" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                  <option value="">تصنيف رئيسي</option>
+                  ${mainCats.map(m => `<option value="${m.id}">تصنيف فرعي تحت: ${esc(m.name)}</option>`).join('')}
+                </select>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition">
+                + إضافة التصنيف
+              </button>
+            </form>
+          </div>
+
+          <!-- قائمة التصنيفات الحالية -->
+          <div class="lg:col-span-2 space-y-3">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white mb-3">
+                التصنيفات المعرّفة (${state.categories.length})
+              </h2>
+
+              ${mainCats.length === 0 ? `
+                <div class="text-center py-8 text-sm text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-xl">
+                  لا توجد تصنيفات مضافة بعد. أضف أول تصنيف من النموذج الجانبي.
+                </div>
+              ` : `
+                <div class="space-y-3">
+                  ${mainCats.map(m => {
+                    const subs = state.categories.filter(s => s.parentId === m.id);
+                    const prodCount = state.products.filter(p => p.categoryId === m.id || p.subCategoryId === m.id).length;
+
+                    return `
+                      <div class="border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 bg-slate-50/50 dark:bg-slate-800/30">
+                        ${renderCategoryRow(m, prodCount, subs.length, false)}
+                        ${subs.length > 0 ? `
+                          <div class="mt-2.5 mr-5 pr-3 border-r-2 border-slate-200 dark:border-slate-700 space-y-2">
+                            ${subs.map(s => {
+                              const subProdCount = state.products.filter(p => p.subCategoryId === s.id).length;
+                              return renderCategoryRow(s, subProdCount, 0, true);
+                            }).join('')}
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('add-cat-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!requireAdminPermission()) return;
+        const name = document.getElementById('new-cat-name').value.trim();
+        const parentId = document.getElementById('new-cat-parent').value;
+        if (!name) return;
+
+        try {
+          const id = `cat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          await setDoc(docCategory(id), {
+            name,
+            parentId: parentId || '',
+            createdAt: new Date().toISOString()
+          });
+          showToast('تمت إضافة التصنيف بنجاح', 'success');
+        } catch (err) {
+          showToast('تعذّر إضافة التصنيف', 'error');
+        }
+      };
+
+      // أحداث التعديل والحذف
+      container.querySelectorAll('button[data-cat-edit]').forEach(btn => {
+        btn.onclick = () => {
+          state.editingCatId = btn.dataset.catEdit;
+          render();
+        };
+      });
+
+      container.querySelectorAll('button[data-cat-cancel]').forEach(btn => {
+        btn.onclick = () => {
+          state.editingCatId = null;
+          render();
+        };
+      });
+
+      container.querySelectorAll('button[data-cat-save]').forEach(btn => {
+        btn.onclick = async () => {
+          if (!requireAdminPermission()) return;
+          const id = btn.dataset.catSave;
+          const input = container.querySelector(`input[data-cat-input="${id}"]`);
+          const newName = input ? input.value.trim() : '';
+          if (!newName) return showToast('يرجى إدخال اسم صالح للتصنيف', 'error');
+
+          try {
+            await updateDoc(docCategory(id), { name: newName });
+            state.editingCatId = null;
+            showToast('تم تعديل اسم التصنيف', 'success');
+          } catch (err) {
+            showToast('تعذّر تعديل التصنيف', 'error');
+          }
+        };
+      });
+
+      container.querySelectorAll('button[data-cat-del]').forEach(btn => {
+        btn.onclick = () => {
+          if (!requireAdminPermission()) return;
+          const id = btn.dataset.catDel;
+          const cat = state.categories.find(c => c.id === id);
+          if (!cat) return;
+
+          const hasSubs = state.categories.some(c => c.parentId === id);
+          if (hasSubs) {
+            showToast('لا يمكن حذف هذا التصنيف لوجود تصنيفات فرعية مرتبطة به. احذف التصنيفات الفرعية أولاً.', 'error');
+            return;
+          }
+
+          const hasProducts = state.products.some(p => p.categoryId === id || p.subCategoryId === id);
+          if (hasProducts) {
+            showToast('لا يمكن حذف هذا التصنيف لوجود منتجات مرتبطة به.', 'error');
+            return;
+          }
+
+          showConfirmDialog({
+            title: 'حذف التصنيف',
+            message: `هل تريد حذف التصنيف "${cat.name}"؟`,
+            onConfirm: async () => {
+              if (!requireAdminPermission()) return;
+              try {
+                await deleteDoc(docCategory(id));
+                showToast('تم حذف التصنيف بنجاح', 'success');
+              } catch (err) {
+                showToast('تعذّر حذف التصنيف', 'error');
+              }
+            }
+          });
+        };
+      });
+    }
+
+    function renderCategoryRow(cat, prodCount, subCount, isSub) {
+      const isEditing = state.editingCatId === cat.id;
+
+      if (isEditing) {
+        return `
+          <div class="flex items-center gap-2">
+            <input type="text" data-cat-input="${cat.id}" value="${esc(cat.name)}"
+              class="flex-1 px-3 py-1.5 rounded-lg border border-brand-500 bg-white dark:bg-slate-900 text-sm" />
+            <button type="button" data-cat-save="${cat.id}" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold">حفظ</button>
+            <button type="button" data-cat-cancel="${cat.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">إلغاء</button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="${isSub ? 'text-sm font-medium' : 'text-sm font-extrabold'} text-slate-800 dark:text-slate-100">
+              ${esc(cat.name)}
+            </span>
+            <span class="mr-2 text-xs text-slate-400">
+              (${prodCount} منتج${subCount > 0 ? ` • ${subCount} فرعي` : ''})
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-cat-edit="${cat.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-white dark:hover:bg-slate-800">
+              تعديل
+            </button>
+            <button type="button" data-cat-del="${cat.id}" class="px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold">
+              حذف
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. إدارة وحدات القياس (صفحة مستقلة للمدير فقط بدون وحدات جاهزة)
+    // =========================================================================
+    function renderUnitsView(container) {
+      if (!requireAdminPermission()) return;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- إضافة وحدة قياس جديدة -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 h-fit">
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white mb-1">إضافة وحدة قياس</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              أدخل اسم وحدة القياس ورمزها لاستخدامها عند تسعير المنتجات.
+            </p>
+
+            <form id="add-unit-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">اسم الوحدة *</label>
+                <input type="text" id="new-unit-name" required placeholder="مثال: المتر المربع أو القطعة"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">رمز الوحدة *</label>
+                <input type="text" id="new-unit-symbol" required placeholder="مثال: m2 أو pc"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              </div>
+
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition">
+                + إضافة الوحدة
+              </button>
+            </form>
+          </div>
+
+          <!-- قائمة وحدات القياس المعرّفة -->
+          <div class="lg:col-span-2">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white mb-3">
+                إدارة وحدات القياس (${state.units.length})
+              </h2>
+
+              ${state.units.length === 0 ? `
+                <div class="text-center py-8 text-sm text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-xl">
+                  لا توجد وحدات قياس مضافة بعد. أضف وحدات القياس التي تحتاجها من النموذج الجانبي.
+                </div>
+              ` : `
+                <div class="overflow-x-auto">
+                  <table class="w-full text-right border-collapse">
+                    <thead>
+                      <tr class="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                        <th class="py-2.5 px-3">اسم الوحدة</th>
+                        <th class="py-2.5 px-3">الرمز</th>
+                        <th class="py-2.5 px-3">المنتجات المرتبطة</th>
+                        <th class="py-2.5 px-3">إجراءات</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                      ${state.units.map(u => {
+                        const usedCount = state.products.filter(p => p.unitId === u.id).length;
+                        const isEditing = state.editingUnitId === u.id;
+
+                        if (isEditing) {
+                          return `
+                            <tr>
+                              <td class="py-2.5 px-3">
+                                <input type="text" data-unit-name="${u.id}" value="${esc(u.name)}" class="w-full px-2.5 py-1.5 rounded-lg border border-brand-500 bg-slate-50 dark:bg-slate-800 text-sm" />
+                              </td>
+                              <td class="py-2.5 px-3">
+                                <input type="text" data-unit-sym="${u.id}" value="${esc(u.symbol)}" class="w-28 px-2.5 py-1.5 rounded-lg border border-brand-500 bg-slate-50 dark:bg-slate-800 text-sm" />
+                              </td>
+                              <td class="py-2.5 px-3 text-xs text-slate-400">${usedCount} منتج</td>
+                              <td class="py-2.5 px-3 whitespace-nowrap">
+                                <button type="button" data-unit-save="${u.id}" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold">حفظ</button>
+                                <button type="button" data-unit-cancel="${u.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">إلغاء</button>
+                              </td>
+                            </tr>
+                          `;
+                        }
+
+                        return `
+                          <tr>
+                            <td class="py-3 px-3 font-bold text-slate-800 dark:text-slate-100">${esc(u.name)}</td>
+                            <td class="py-3 px-3 font-mono text-xs text-slate-600 dark:text-slate-300">${esc(u.symbol)}</td>
+                            <td class="py-3 px-3 text-xs text-slate-500">${usedCount} منتج</td>
+                            <td class="py-3 px-3 whitespace-nowrap">
+                              <button type="button" data-unit-edit="${u.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+                                تعديل
+                              </button>
+                              <button type="button" data-unit-del="${u.id}" class="px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold">
+                                حذف
+                              </button>
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('add-unit-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!requireAdminPermission()) return;
+        const name = document.getElementById('new-unit-name').value.trim();
+        const symbol = document.getElementById('new-unit-symbol').value.trim();
+        if (!name || !symbol) return;
+
+        try {
+          const id = `unit_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          await setDoc(docUnit(id), {
+            name,
+            symbol,
+            createdAt: new Date().toISOString()
+          });
+          showToast('تمت إضافة وحدة القياس بنجاح', 'success');
+        } catch (err) {
+          showToast('تعذّر إضافة وحدة القياس', 'error');
+        }
+      };
+
+      container.querySelectorAll('button[data-unit-edit]').forEach(btn => {
+        btn.onclick = () => {
+          state.editingUnitId = btn.dataset.unitEdit;
+          render();
+        };
+      });
+
+      container.querySelectorAll('button[data-unit-cancel]').forEach(btn => {
+        btn.onclick = () => {
+          state.editingUnitId = null;
+          render();
+        };
+      });
+
+      container.querySelectorAll('button[data-unit-save]').forEach(btn => {
+        btn.onclick = async () => {
+          if (!requireAdminPermission()) return;
+          const id = btn.dataset.unitSave;
+          const name = container.querySelector(`input[data-unit-name="${id}"]`).value.trim();
+          const symbol = container.querySelector(`input[data-unit-sym="${id}"]`).value.trim();
+          if (!name || !symbol) return showToast('يرجى إدخال اسم ورمز الوحدة', 'error');
+
+          try {
+            await updateDoc(docUnit(id), { name, symbol });
+            state.editingUnitId = null;
+            showToast('تم تحديث وحدة القياس', 'success');
+          } catch (err) {
+            showToast('تعذّر تحديث وحدة القياس', 'error');
+          }
+        };
+      });
+
+      container.querySelectorAll('button[data-unit-del]').forEach(btn => {
+        btn.onclick = () => {
+          if (!requireAdminPermission()) return;
+          const id = btn.dataset.unitDel;
+          const unit = state.units.find(u => u.id === id);
+          if (!unit) return;
+
+          const usedInProducts = state.products.some(p => p.unitId === id);
+          if (usedInProducts) {
+            showToast('لا يمكن حذف هذه الوحدة لأنها مستخدمة في منتج واحد على الأقل.', 'error');
+            return;
+          }
+
+          showConfirmDialog({
+            title: 'حذف وحدة القياس',
+            message: `هل تريد حذف وحدة القياس "${unit.name} (${unit.symbol})"؟`,
+            onConfirm: async () => {
+              if (!requireAdminPermission()) return;
+              try {
+                await deleteDoc(docUnit(id));
+                showToast('تم حذف وحدة القياس بنجاح', 'success');
+              } catch (err) {
+                showToast('تعذّر حذف وحدة القياس', 'error');
+              }
+            }
+          });
+        };
+      });
+    }
+
+    // =========================================================================
+    // 12. سجل تغييرات الأسعار (للمدير فقط)
+    // =========================================================================
+    function renderPriceLogsView(container) {
+      if (!requireAdminPermission()) return;
+
+      container.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+          <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white">سجل تغييرات الأسعار</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">يتم تسجيل جميع الإضافات والتعديلات على أسعار المنتجات والخيارات تلقائياً.</p>
+            </div>
+            <span class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              إجمالي السجلات: ${state.logs.length}
+            </span>
+          </div>
+
+          ${state.logs.length === 0 ? `
+            <div class="p-10 text-center text-sm text-slate-400">
+              لا توجد تغييرات مسجلة في السجل حتى الآن.
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-right border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                    <th class="py-3 px-4">المنتج</th>
+                    <th class="py-3 px-4">الرمز</th>
+                    <th class="py-3 px-4">الخيار</th>
+                    <th class="py-3 px-4">السعر السابق</th>
+                    <th class="py-3 px-4">السعر الجديد</th>
+                    <th class="py-3 px-4">التاريخ والوقت</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  ${state.logs.map(l => {
+                    const dt = l.changedAt ? new Date(l.changedAt).toLocaleString('ar-IQ') : '—';
+                    return `
+                      <tr>
+                        <td class="py-3 px-4 font-bold text-slate-800 dark:text-slate-100">${esc(l.productName)}</td>
+                        <td class="py-3 px-4 font-mono text-xs text-slate-500">${esc(l.productCode)}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">${esc(l.optionLabel || 'السعر الأساسي')}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500">${l.oldPrice !== null && l.oldPrice !== undefined ? formatMoney(l.oldPrice, l.currency) : '—'}</td>
+                        <td class="py-3 px-4 font-bold text-brand-700 dark:text-brand-400">${l.newPrice !== null && l.newPrice !== undefined ? formatMoney(l.newPrice, l.currency) : '—'}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap" dir="ltr">${esc(dt)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 13. إعدادات الإدارة والتصدير والروابط المنفصلة (للمدير فقط)
+    // =========================================================================
+    function renderAdminSettingsView(container) {
+      if (!requireAdminPermission()) return;
+
+      const baseUrl = new URL(window.location.href);
+      baseUrl.search = '';
+      baseUrl.hash = '';
+      const staffUrl = baseUrl.toString();
+
+      const adminUrlObj = new URL(baseUrl.toString());
+      adminUrlObj.searchParams.set('mode', 'admin');
+      const adminUrl = adminUrlObj.toString();
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- 1. تغيير رمز دخول الإدارة -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white mb-1">تغيير رمز دخول الإدارة</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              يتم حفظ الرمز بصورة مشفّرة في الخادم، ولا يُرسل إلى واجهة الموظفين.
+            </p>
+
+            <form id="change-pass-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">الرمز الجديد (4 أحرف على الأقل)</label>
+                <input type="password" id="new-admin-pass" required minlength="4" maxlength="64" autocomplete="new-password"
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">تأكيد الرمز الجديد</label>
+                <input type="password" id="confirm-new-admin-pass" required minlength="4" maxlength="64" autocomplete="new-password"
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              </div>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-sm font-bold transition">
+                تحديث رمز الدخول
+              </button>
+            </form>
+          </div>
+
+          <!-- 2. نظام الرابطين المنفصلين (نسخ رابط الموظفين ورابط الإدارة) -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white mb-1">روابط النظام المنفصلة</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              شارك رابط الموظفين مع فريق العمل للاطلاع على الأسعار فقط، واحتفظ برابط الإدارة لنفسك.
+            </p>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">1. رابط واجهة الموظفين (مفتوح للعرض بدون كلمة مرور)</label>
+                <div class="flex gap-2">
+                  <input type="text" readonly id="staff-link-field" value="${esc(staffUrl)}" dir="ltr"
+                    class="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono" />
+                  <button type="button" id="copy-staff-link" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold whitespace-nowrap">
+                    نسخ الرابط
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">2. رابط لوحة الإدارة (محمي بكلمة مرور)</label>
+                <div class="flex gap-2">
+                  <input type="text" readonly id="admin-link-field" value="${esc(adminUrl)}" dir="ltr"
+                    class="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono" />
+                  <button type="button" id="copy-admin-link" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold whitespace-nowrap hover:bg-slate-100 dark:hover:bg-slate-800">
+                    نسخ الرابط
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. تصدير قائمة الأسعار -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white mb-1">تصدير قائمة الأسعار</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              تصدير جميع المنتجات والأسعار والخيارات إلى ملف Excel (CSV) أو طباعتها بصيغة PDF نظيفة.
+            </p>
+
+            <div class="flex flex-wrap gap-3">
+              <button type="button" id="settings-export-excel" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition">
+                تصدير الكل إلى Excel (CSV)
+              </button>
+              <button type="button" id="settings-export-pdf" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                طباعة / تصدير PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // تغيير كلمة مرور الإدارة
+      document.getElementById('change-pass-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!requireAdminPermission()) return;
+        const p1 = document.getElementById('new-admin-pass').value;
+        const p2 = document.getElementById('confirm-new-admin-pass').value;
+        if (p1 !== p2) return showToast('كلمتا المرور غير متطابقتين', 'error');
+        if (p1.length < 4) return showToast('يجب أن يتكون الرمز من 4 أحرف على الأقل', 'error');
+
+        try {
+          await updatePassword(auth.currentUser, p1);
+          document.getElementById('new-admin-pass').value = '';
+          document.getElementById('confirm-new-admin-pass').value = '';
+          showToast('تم تحديث رمز الإدارة بنجاح', 'success');
+        } catch (err) {
+          if (err.code === 'auth/requires-recent-login') {
+            showToast('لأسباب أمنية، يرجى تسجيل الخروج والدخول مجدداً قبل تغيير كلمة المرور.', 'error');
+          } else {
+            showToast('تعذّر تحديث كلمة المرور: ' + (err.message || ''), 'error');
+          }
+        }
+      };
+
+      // نسخ الروابط باستخدام document.execCommand('copy') للتوافق الكامل داخل iframe
+      const copyInput = (inputId, successMsg) => {
+        const el = document.getElementById(inputId);
+        el.select();
+        el.setSelectionRange(0, 99999);
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (err) {
+          showToast('تعذّر النسخ التلقائي، يمكنك نسخ الرابط يدوياً.', 'info');
+        }
+      };
+
+      document.getElementById('copy-staff-link').onclick = () => copyInput('staff-link-field', 'تم نسخ رابط واجهة الموظفين');
+      document.getElementById('copy-admin-link').onclick = () => copyInput('admin-link-field', 'تم نسخ رابط لوحة الإدارة');
+
+      document.getElementById('settings-export-excel').onclick = () => exportToExcelCSV(state.products);
+      document.getElementById('settings-export-pdf').onclick = () => {
+        state.activeTab = 'prices';
+        render();
+        setTimeout(() => window.print(), 150);
+      };
+    }
+
+    // =========================================================================
+    // 14. التصدير إلى Excel (CSV بترميز UTF-8 BOM)
+    // =========================================================================
+    function exportToExcelCSV(productsList) {
+      if (!productsList || productsList.length === 0) {
+        showToast('لا توجد منتجات لتصديرها', 'info');
+        return;
+      }
+
+      const headers = [
+        'رمز المنتج',
+        'اسم المنتج',
+        'التصنيف الرئيسي',
+        'التصنيف الفرعي',
+        'وحدة القياس',
+        'العملة',
+        'السعر الأساسي',
+        'الخيار',
+        'سعر الخيار',
+        'المواصفات',
+        'الحالة'
+      ];
+
+      const rows = [headers];
+
+      productsList.forEach(p => {
+        const mainCat = getCategoryName(p.categoryId);
+        const subCat = p.subCategoryId ? getCategoryName(p.subCategoryId) : '';
+        const unit = getUnitLabel(p.unitId);
+        const status = p.active === false ? 'متوقف' : 'فعّال';
+
+        rows.push([
+          p.code,
+          p.name,
+          mainCat,
+          subCat,
+          unit,
+          p.currency,
+          p.price ?? '',
+          '',
+          '',
+          p.specs || '',
+          status
+        ]);
+
+        if (Array.isArray(p.options) && p.options.length > 0) {
+          p.options.forEach(opt => {
+            rows.push([
+              p.code,
+              p.name,
+              mainCat,
+              subCat,
+              unit,
+              p.currency,
+              '',
+              opt.label,
+              opt.price ?? '',
+              p.specs || '',
+              status
+            ]);
+          });
+        }
+      });
+
+      const csvContent = '\uFEFF' + rows.map(r =>
+        r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+      ).join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `printkhana-prices-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast('تم تصدير قائمة الأسعار إلى Excel بنجاح', 'success');
+    }
+
+    // =========================================================================
+    // 15. دالة العرض الرئيسية (Router & Renderer)
+    // =========================================================================
+    function render() {
+      updateHeaderUI();
+      renderNavigation();
+
+      const container = document.getElementById('app-content');
+      if (!state.authReady) return;
+
+      // حماية بوابة الإدارة: إذا كان الرابط للإدارة ولم يتم تسجيل الدخول، نعرض نموذج المصادقة حصراً
+      if (state.routeMode === 'admin' && !state.isAdminAuthenticated) {
+        renderAdminAuthGate(container);
+        return;
+      }
+
+      // منع الوصول لأي تبويب إداري في وضع الموظفين حتى لو تم استدعاؤه برمجياً
+      if (state.routeMode !== 'admin' || !state.isAdminAuthenticated) {
+        if (state.activeTab === 'calculator') {
+          renderCalculatorView(container);
+        } else {
+          state.activeTab = 'prices';
+          renderPricesView(container);
+        }
+        return;
+      }
+
+      // تبويبات المدير المصادق
+      switch (state.activeTab) {
+        case 'calculator':
+          renderCalculatorView(container);
+          break;
+        case 'categories':
+          renderCategoriesView(container);
+          break;
+        case 'units':
+          renderUnitsView(container);
+          break;
+        case 'logs':
+          renderPriceLogsView(container);
+          break;
+        case 'settings':
+          renderAdminSettingsView(container);
+          break;
+        case 'prices':
+        default:
+          renderPricesView(container);
+          break;
+      }
+    }
+
+    // بدء التشغيل
+    initTheme();
+    bootstrapAuth();
+  </script>
+</body>
+</html>
